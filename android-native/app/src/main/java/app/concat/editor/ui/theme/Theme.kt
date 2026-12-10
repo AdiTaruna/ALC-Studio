@@ -48,11 +48,18 @@ object ConcatColors {
     val fgDim = Color(0xFF6E6E73)
     val fgHot = Color(0xFFFFFFFF)
 
-    val accent = Color(0xFFCBF53F)
-    val accentHover = Color(0xFFD9FF63)
-    val accentSoft = Color(0x33CBF53F)
-    /** Ink on the accent: text and icons on a lime button. */
-    val onAccent = Color(0xFF15220A)
+    // ALC Studio: ALC Music International's gold in place of Concat's lime.
+    val accent = Color(0xFFE8B83A)
+    val accentHover = Color(0xFFF6CD5C)
+    val accentSoft = Color(0x33E8B83A)
+    /** Ink on the accent: text and icons on a gold button. */
+    val onAccent = Color(0xFF241800)
+
+    /** ALC Studio's home: the warm gold the page fades down from. */
+    val alcGlowTop = Color(0xFF3A2A06)
+    val alcGlowMid = Color(0xFF1A1407)
+    /** The New project card's gold edge. */
+    val alcEdge = Color(0x66E8B83A)
 
     val green = Color(0xFF30D158)
     val warn = Color(0xFFFFB340)

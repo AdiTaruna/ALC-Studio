@@ -21,6 +21,8 @@
 //! filtergraph and mixed in a single pass.
 
 mod ahead;
+// ALC Studio: the turning ALC logo over every exported frame.
+mod alc_logo;
 pub mod chains;
 pub mod flatten;
 pub mod parts;
@@ -2265,7 +2267,7 @@ fn render_picture(
             }
 
             let seeking = std::time::Instant::now();
-            let frame_plan = FramePlan {
+            let mut frame_plan = FramePlan {
                 time,
                 width: request.width,
                 height: request.height,
@@ -2280,6 +2282,7 @@ fn render_picture(
                 treatments: Vec::new(),
                 output: output_of(request.color_space),
             };
+            alc_logo::stamp(&mut frame_plan, &sought);
             let drawing = std::time::Instant::now();
             spent.seeking += drawing - seeking;
             spent.reading += drawing - reading;

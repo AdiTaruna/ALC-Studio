@@ -6,6 +6,7 @@ package app.concat.editor.ui.projects
 import android.app.Application
 import app.concat.editor.R
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import android.graphics.BitmapFactory
 import android.text.format.DateUtils
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -270,7 +271,17 @@ fun ProjectsScreen(
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
-        modifier = Modifier.fillMaxSize().background(ConcatColors.page).safeDrawingPadding(),
+        // ALC Studio: the page fades from a warm gold glow at the top to black.
+        modifier = Modifier.fillMaxSize()
+            .background(ConcatColors.page)
+            .background(
+                Brush.verticalGradient(
+                    0f to ConcatColors.alcGlowTop,
+                    0.35f to ConcatColors.alcGlowMid,
+                    0.7f to ConcatColors.page,
+                ),
+            )
+            .safeDrawingPadding(),
         contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
@@ -278,7 +289,16 @@ fun ProjectsScreen(
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("ALC Studio", style = ConcatType.display, color = ConcatColors.fg, modifier = Modifier.weight(1f))
+                    Image(
+                        painterResource(R.drawable.alc_logo_home),
+                        contentDescription = null,
+                        modifier = Modifier.size(52.dp),
+                    )
+                    Spacer(Modifier.width(Spacing.md))
+                    Column(Modifier.weight(1f)) {
+                        Text("ALC Studio", style = ConcatType.display, color = ConcatColors.fg)
+                        Text("ALC Music International", style = ConcatType.caption, color = ConcatColors.accent)
+                    }
                     IconAction(ConcatIcons.Settings, stringResource(R.string.common_settings), onSettings)
                 }
                 if (ui.fake) {
@@ -383,8 +403,10 @@ fun ProjectsScreen(
 private fun NewProjectCard(onClick: () -> Unit) {
     Box(
         Modifier.fillMaxWidth().height(128.dp).clip(RoundedCornerShape(Radii.xl))
-            .background(ConcatColors.launchRaised)
-            .border(1.dp, ConcatColors.line, RoundedCornerShape(Radii.xl))
+            .background(
+                Brush.horizontalGradient(listOf(ConcatColors.alcGlowTop, ConcatColors.launchRaised)),
+            )
+            .border(1.dp, ConcatColors.alcEdge, RoundedCornerShape(Radii.xl))
             .clickable(onClickLabel = stringResource(R.string.start_newProject), onClick = onClick),
         contentAlignment = Alignment.CenterStart,
     ) {
