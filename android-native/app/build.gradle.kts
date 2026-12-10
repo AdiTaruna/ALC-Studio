@@ -32,8 +32,8 @@ android {
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
-        // The shipping app's id: this replaces the Slint app on the phone.
-        applicationId = "app.concat.editor"
+        // ALC Studio: its own id, so it sits beside Concat rather than replacing it.
+        applicationId = "my.alc.studio"
         minSdk = 26
         targetSdk = 35
         versionCode = concatVersionCode

@@ -22,6 +22,32 @@ import java.util.Locale
 object AppLanguage {
     private const val PREFS = "app.concat.editor.language"
     private const val KEY = "tag"
+    private const val DEFAULTED = "alc.defaultedToMalay"
+
+    /**
+     * ALC Studio: Bahasa Melayu from the first launch, whatever the phone's
+     * language; Settings can still pick another. Before Android 13 the pick
+     * must be in place before [wrap] reads it, so this runs in
+     * attachBaseContext.
+     */
+    fun defaultToMalayEarly(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(DEFAULTED, false)) return
+        val edit = prefs.edit().putBoolean(DEFAULTED, true)
+        if (prefs.getString(KEY, null) == null) edit.putString(KEY, "ms")
+        edit.commit()
+    }
+
+    /** From Android 13 the system keeps the app's language: set it once, at the first launch. */
+    fun defaultToMalay(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(DEFAULTED, false)) return
+        prefs.edit().putBoolean(DEFAULTED, true).apply()
+        val manager = context.getSystemService(LocaleManager::class.java)
+        if (manager.applicationLocales.isEmpty) manager.applicationLocales = LocaleList.forLanguageTags("ms")
+    }
 
     /** The picked language's tag (`de`, `pt-BR`), or null for the phone's language. */
     fun picked(context: Context): String? =

@@ -19,7 +19,15 @@ import kotlinx.coroutines.SupervisorJob
 
 /** One editor per process: the API, and the export that outlives any screen. */
 class ConcatApplication : Application() {
-    override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLanguage.wrap(base))
+    override fun attachBaseContext(base: Context) {
+        AppLanguage.defaultToMalayEarly(base)
+        super.attachBaseContext(AppLanguage.wrap(base))
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        AppLanguage.defaultToMalay(this)
+    }
 
     /** Work that belongs to the process, not to a screen: an export, a save on the way out. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
