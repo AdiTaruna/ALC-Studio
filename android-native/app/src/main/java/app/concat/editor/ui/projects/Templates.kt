@@ -43,6 +43,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import android.widget.Toast
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -186,22 +189,50 @@ class TemplatesViewModel(application: Application) : AndroidViewModel(applicatio
 fun TemplatesSheet(onDismiss: () -> Unit, onOpen: (String) -> Unit, model: TemplatesViewModel = viewModel()) {
     val ui by model.ui.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { model.load() }
-    var using by remember { mutableStateOf<TemplateCard?>(null) }
-    // Pictures for a template of pictures only, any file for one with a sound slot.
-    val pickVisual = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
-        using?.let { model.use(it, uris, onOpen) }
+    // ALC Studio: a template's slots are filled one file at a time, each with
+    // the picker for its own kind (a gallery for a picture or a video, the
+    // files for a song), so an artist never has to pick several at once and
+    // a song cannot land in the picture's slot.
+    var filling by remember { mutableStateOf<TemplateCard?>(null) }
+    val chosen = remember { mutableStateListOf<Uri>() }
+    var step by remember { mutableIntStateOf(0) }
+    var round by remember { mutableIntStateOf(0) }
+    val onSlotPicked: (Uri?) -> Unit = { uri ->
+        if (uri == null) {
+            filling = null
+        } else {
+            chosen.add(uri)
+            step += 1
+        }
     }
-    val pickOneVisual = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        using?.let { model.use(it, listOfNotNull(uri), onOpen) }
-    }
-    val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        using?.let { model.use(it, uris, onOpen) }
-    }
+    val pickSlotVisual = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia(), onSlotPicked)
+    val pickSlotFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), onSlotPicked)
     // ALC Studio: a shared template's zip, from WhatsApp's downloads or anywhere else.
     val pickTemplate = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { model.importTemplate(it) }
     }
     val context = LocalContext.current
+    LaunchedEffect(round, step) {
+        val template = filling ?: return@LaunchedEffect
+        val slots = template.slots
+        if (step >= slots.size) {
+            filling = null
+            model.use(template, chosen.toList(), onOpen)
+            return@LaunchedEffect
+        }
+        val slot = slots[step]
+        val ask = when (slot.kind) {
+            "image" -> R.string.phoneTemplates_pickImage
+            "video" -> R.string.phoneTemplates_pickVideo
+            else -> R.string.phoneTemplates_pickSound
+        }
+        Toast.makeText(context, context.getString(ask, step + 1, slots.size), Toast.LENGTH_LONG).show()
+        when (slot.kind) {
+            "image" -> pickSlotVisual.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            "video" -> pickSlotVisual.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+            else -> pickSlotFile.launch(arrayOf("audio/*"))
+        }
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = ConcatColors.launchPanel) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Spacing.lg)) {
@@ -242,14 +273,13 @@ fun TemplatesSheet(onDismiss: () -> Unit, onOpen: (String) -> Unit, model: Templ
                             enabled = ui.making == null,
                             onShare = { model.share(template) { context.startActivity(it) } },
                         ) {
-                            using = template
-                            val visual = template.slots.all { it.kind == "video" || it.kind == "image" }
-                            when {
-                                template.slots.isEmpty() -> model.use(template, emptyList(), onOpen)
-                                visual && template.slots.size == 1 ->
-                                    pickOneVisual.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
-                                visual -> pickVisual.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
-                                else -> pickFiles.launch(arrayOf("video/*", "image/*", "audio/*"))
+                            if (template.slots.isEmpty()) {
+                                model.use(template, emptyList(), onOpen)
+                            } else {
+                                chosen.clear()
+                                step = 0
+                                filling = template
+                                round += 1
                             }
                         }
                     }
