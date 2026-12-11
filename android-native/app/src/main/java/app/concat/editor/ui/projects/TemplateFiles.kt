@@ -19,7 +19,7 @@ import java.util.zip.ZipOutputStream
  * (concat-host's templates.rs: template.json, template.concat, assets/,
  * poster.jpg), its media paths relative to the folder, so the folder zipped
  * is the template: shared through WhatsApp, imported on another phone, or
- * shipped in the APK (assets/templates/*.zip) and installed at first launch.
+ * shipped in the APK (assets/templates) and installed at first launch.
  */
 object TemplateFiles {
     private const val MANIFEST = "template.json"
