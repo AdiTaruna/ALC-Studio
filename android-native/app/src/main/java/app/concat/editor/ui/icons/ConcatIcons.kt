@@ -102,6 +102,8 @@ object ConcatIcons {
     val Unlock: ImageVector by lazy { glyph("unlock", Layer(Paint.Stroked, "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-7a2 2 0 0 1 2 -2Z M7 11V7a5 5 0 0 1 9.9-1")) }
     val Copy: ImageVector by lazy { glyph("copy", Layer(Paint.Stroked, "M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2Z M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2")) }
     val Trash: ImageVector by lazy { glyph("trash", Layer(Paint.Stroked, "M10 11v6 M14 11v6 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M3 6h18 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2")) }
+    /** ALC Studio: share a template (an arrow up out of a tray). */
+    val Share: ImageVector by lazy { glyph("share", Layer(Paint.Stroked, "M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7 M16 6l-4-4-4 4 M12 2v13")) }
     val Import: ImageVector by lazy { glyph("import", Layer(Paint.Stroked, "M12 15V3 M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5")) }
     val Export: ImageVector by lazy { glyph("export", Layer(Paint.Stroked, "M12 3v12 M17 8l-5-5-5 5 M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4")) }
     val Settings: ImageVector by lazy { glyph("settings", Layer(Paint.Stroked, "M10 5H3 M12 19H3 M14 3v4 M16 17v4 M21 12h-9 M21 19h-5 M21 5h-7 M8 10v4 M8 12H3")) }

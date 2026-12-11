@@ -28,6 +28,8 @@ class ConcatApplication : Application() {
         super.onCreate()
         AppLanguage.defaultToMalay(this)
         installAlcLogo()
+        // ALC Studio: the ALC templates the APK ships, into the library once.
+        Thread({ app.concat.editor.ui.projects.TemplateFiles.installBuiltIns(this) }, "alc-templates").start()
     }
 
     /**

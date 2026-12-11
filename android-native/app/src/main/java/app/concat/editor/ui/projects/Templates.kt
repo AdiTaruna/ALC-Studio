@@ -4,6 +4,15 @@
 package app.concat.editor.ui.projects
 
 import android.app.Application
+import android.content.Intent
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import app.concat.editor.ui.components.ConcatIcon
+import app.concat.editor.ui.components.IconAction
+import app.concat.editor.ui.icons.ConcatIcons
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -92,6 +101,46 @@ class TemplatesViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun dismissMessage() = _ui.update { it.copy(message = null) }
 
+    /** ALC Studio: [template] as one zip for the share sheet, handed to [onReady]. */
+    fun share(template: TemplateCard, onReady: (Intent) -> Unit) {
+        val context = getApplication<Application>()
+        viewModelScope.launch {
+            runCatching { withContext(Dispatchers.IO) { TemplateFiles.pack(context, File(template.path), template.name) } }
+                .onSuccess { zip ->
+                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", zip)
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/zip"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    onReady(Intent.createChooser(send, context.getString(R.string.phoneTemplates_share)))
+                }
+                .onFailure { error -> _ui.update { it.copy(message = error.message) } }
+        }
+    }
+
+    /** ALC Studio: a template zip someone shared, added to the library. */
+    fun importTemplate(uri: Uri) {
+        val context = getApplication<Application>()
+        viewModelScope.launch {
+            val added = runCatching {
+                withContext(Dispatchers.IO) {
+                    val input = context.contentResolver.openInputStream(uri) ?: throw IOException("The provider would not open $uri")
+                    input.use { TemplateFiles.unpack(context, it) }
+                }
+            }
+            val templates = runCatching { app.api.templates() }.getOrDefault(_ui.value.templates)
+            val message = added.fold(
+                onSuccess = { folder ->
+                    val name = templates.firstOrNull { File(it.path).canonicalPath == folder.canonicalPath }?.name ?: folder.name
+                    context.getString(R.string.phoneTemplates_imported, name)
+                },
+                onFailure = { context.getString(R.string.phoneTemplates_notTemplate) },
+            )
+            _ui.update { it.copy(templates = templates, message = message) }
+        }
+    }
+
     /** [template] made into a new project with [picked] in its slots, in order; [onOpen] gets the project. */
     fun use(template: TemplateCard, picked: List<Uri>, onOpen: (String) -> Unit) {
         if (picked.isEmpty()) return
@@ -148,10 +197,27 @@ fun TemplatesSheet(onDismiss: () -> Unit, onOpen: (String) -> Unit, model: Templ
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         using?.let { model.use(it, uris, onOpen) }
     }
+    // ALC Studio: a shared template's zip, from WhatsApp's downloads or anywhere else.
+    val pickTemplate = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { model.importTemplate(it) }
+    }
+    val context = LocalContext.current
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = ConcatColors.launchPanel) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Spacing.lg)) {
-            Text(stringResource(R.string.mediaPane_templates), style = ConcatType.title, color = ConcatColors.fg)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.mediaPane_templates), style = ConcatType.title, color = ConcatColors.fg, modifier = Modifier.weight(1f))
+                Row(
+                    Modifier.clip(RoundedCornerShape(10.dp)).background(ConcatColors.raised)
+                        .clickable { pickTemplate.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
+                        .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ConcatIcon(ConcatIcons.Import, tint = ConcatColors.accent, size = 16.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.phoneTemplates_import), style = ConcatType.label, color = ConcatColors.fg)
+                }
+            }
             if (ui.making != null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), color = ConcatColors.accent)
             ui.message?.let {
                 Text(it, style = ConcatType.body, color = ConcatColors.fgMuted, modifier = Modifier.padding(vertical = Spacing.sm).clickable { model.dismissMessage() })
@@ -171,7 +237,11 @@ fun TemplatesSheet(onDismiss: () -> Unit, onOpen: (String) -> Unit, model: Templ
                     verticalArrangement = Arrangement.spacedBy(Spacing.md),
                 ) {
                     items(ui.templates, key = { it.path }) { template ->
-                        TemplateTile(template, enabled = ui.making == null) {
+                        TemplateTile(
+                            template,
+                            enabled = ui.making == null,
+                            onShare = { model.share(template) { context.startActivity(it) } },
+                        ) {
                             using = template
                             val visual = template.slots.all { it.kind == "video" || it.kind == "image" }
                             when {
@@ -190,7 +260,7 @@ fun TemplatesSheet(onDismiss: () -> Unit, onOpen: (String) -> Unit, model: Templ
 }
 
 @Composable
-private fun TemplateTile(template: TemplateCard, enabled: Boolean, onUse: () -> Unit) {
+private fun TemplateTile(template: TemplateCard, enabled: Boolean, onShare: () -> Unit, onUse: () -> Unit) {
     val poster = remember(template.poster) { template.poster?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
     Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, onClick = onUse)) {
         val ratio = if (template.width > 0 && template.height > 0) template.width.toFloat() / template.height else 9f / 16f
@@ -201,12 +271,17 @@ private fun TemplateTile(template: TemplateCard, enabled: Boolean, onUse: () -> 
         } else {
             Box(frame.background(ConcatColors.launchRaised), contentAlignment = Alignment.Center) {}
         }
-        Text(template.name, style = ConcatType.label, color = ConcatColors.fg, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
-        Text(
-            if (template.slots.size == 1) stringResource(R.string.phoneTemplates_oneSlot)
-            else stringResource(R.string.phoneTemplates_slots, template.slots.size),
-            style = ConcatType.caption,
-            color = ConcatColors.fgDim,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(template.name, style = ConcatType.label, color = ConcatColors.fg, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+                Text(
+                    if (template.slots.size == 1) stringResource(R.string.phoneTemplates_oneSlot)
+                    else stringResource(R.string.phoneTemplates_slots, template.slots.size),
+                    style = ConcatType.caption,
+                    color = ConcatColors.fgDim,
+                )
+            }
+            IconAction(ConcatIcons.Share, stringResource(R.string.phoneTemplates_share), onShare, size = 18.dp)
+        }
     }
 }
