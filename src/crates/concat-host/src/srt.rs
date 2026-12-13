@@ -15,6 +15,12 @@
 //!
 //! Times are kept in ticks; a millisecond is a whole number of them, so a
 //! file read and written again keeps every time it had.
+//!
+//! ALC Studio: WebVTT (`.vtt`) is read the same way. Its `WEBVTT` header,
+//! `NOTE` and `STYLE` blocks have no timing line and are passed over; its
+//! times may leave out the hours (`01:02.500`); and in a file that starts
+//! `WEBVTT`, tags in the words (`<v Singer>`, `<c>`, `<00:00:01.000>`) are
+//! dropped and the common entities (`&amp;` and the like) read as text.
 
 use concat_doc::{TICKS_PER_SECOND, Tick};
 
@@ -37,6 +43,7 @@ pub struct Cue {
 /// line in it has no cues.
 pub fn parse(text: &str) -> Vec<Cue> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let vtt = text.trim_start().starts_with("WEBVTT");
     let mut cues = Vec::new();
     let mut lines = text
         .lines()
@@ -60,7 +67,10 @@ pub fn parse(text: &str) -> Vec<Cue> {
         let Some((start, end)) = timing(block[at]) else {
             continue;
         };
-        let words: Vec<&str> = block[at + 1..].iter().map(|line| line.trim_end()).collect();
+        let words: Vec<String> = block[at + 1..]
+            .iter()
+            .map(|line| if vtt { plain(line) } else { line.trim_end().to_owned() })
+            .collect();
         cues.push(Cue {
             start,
             end,
@@ -77,15 +87,39 @@ fn timing(line: &str) -> Option<(Tick, Tick)> {
     Some((time(from.trim())?, time(to)?))
 }
 
+/// A WebVTT line of words as plain text: its tags gone, its entities read.
+fn plain(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut in_tag = false;
+    for c in line.chars() {
+        match c {
+            '<' => in_tag = true,
+            '>' if in_tag => in_tag = false,
+            _ if !in_tag => out.push(c),
+            _ => {}
+        }
+    }
+    out.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&nbsp;", "\u{a0}")
+        .replace("&lrm;", "\u{200e}")
+        .replace("&rlm;", "\u{200f}")
+        .replace("&amp;", "&")
+        .trim_end()
+        .to_owned()
+}
+
 /// `HH:MM:SS,mmm` - or with a full stop - as a tick. The hours may be
-/// any number of digits, and the fraction fewer than three.
+/// any number of digits, or left out (`MM:SS.mmm`, as WebVTT allows), and
+/// the fraction fewer than three.
 fn time(text: &str) -> Option<Tick> {
     let (clock, fraction) = text.split_once([',', '.']).unwrap_or((text, "0"));
-    let mut parts = clock.split(':');
-    let (hours, minutes, seconds) = (parts.next()?, parts.next()?, parts.next()?);
-    if parts.next().is_some() {
-        return None;
-    }
+    let parts: Vec<&str> = clock.split(':').collect();
+    let (hours, minutes, seconds) = match parts.as_slice() {
+        [h, m, s] => (*h, *m, *s),
+        [m, s] => ("0", *m, *s),
+        _ => return None,
+    };
     let number = |digits: &str| -> Option<i64> {
         (!digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()))
             .then(|| digits.parse().ok())

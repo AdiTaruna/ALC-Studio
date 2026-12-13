@@ -7,7 +7,9 @@
 //!
 //! The app copies its animated GIF out of the APK and names it in the
 //! environment ([`ENV`]) before the engine starts; an engine run anywhere
-//! else has no such variable and exports as Concat always has.
+//! else has no such variable and exports as Concat always has. The app's
+//! switch for the logo removes the file and puts it back, so the
+//! environment is set once and never changed under a running export.
 //!
 //! The logo is sized from the frame's short side, so a 9:16 and a 16:9
 //! export show it at the same size against the picture, and at any
@@ -27,11 +29,16 @@ pub const ENV: &str = "ALC_STUDIO_LOGO";
 const FRAMES: i64 = 48;
 const FRAME_MS: i64 = 50;
 
-/// The logo's width, as a share of the frame's short side.
-const SIZE: f64 = 0.17;
-/// The space between the logo and the frame's top and right edges, as a
-/// share of the short side.
-const MARGIN: f64 = 0.035;
+/// The logo's width, as a share of the frame's short side: 170 px on a
+/// 1080x1920 frame.
+const SIZE: f64 = 170.0 / 1080.0;
+/// The space above the logo, as a share of the frame's height: 150 px on
+/// a 1080x1920 frame, under TikTok's tabs, close to the corner and away
+/// from the subject (Adi's placement, 14 Dec 2026).
+const MARGIN_TOP: f64 = 150.0 / 1920.0;
+/// The space right of the logo, as a share of the frame's width: 40 px
+/// on a 1080 px wide frame.
+const MARGIN_RIGHT: f64 = 40.0 / 1080.0;
 
 /// Decoded frames, by GIF frame and decoded size: a 30-second export draws
 /// each of the 48 pictures many times over, and seeking the GIF each time
@@ -50,6 +57,10 @@ pub(crate) fn stamp(plan: &mut FramePlan, pool: &concat_media::ReaderPool) {
         _ => return,
     };
     if plan.width == 0 || plan.height == 0 {
+        return;
+    }
+    // The logo switched off in the app: its file is gone.
+    if !std::path::Path::new(&path).is_file() {
         return;
     }
     let (width, height) = (f64::from(plan.width), f64::from(plan.height));
@@ -86,9 +97,9 @@ pub(crate) fn stamp(plan: &mut FramePlan, pool: &concat_media::ReaderPool) {
     let Some(picture) = picture else { return };
 
     // Placed by its centre, as a share of the frame from the frame's
-    // centre: the logo's own size and the margin, both from the short side.
+    // centre: the logo's size from the short side, the margins from the
+    // height above it and the width beside it.
     let logo = short * SIZE;
-    let margin = short * MARGIN;
     let mut layer = PlannedLayer::picture(concat_render::detached_clip(), picture);
     layer.track = plan
         .layers
@@ -97,7 +108,7 @@ pub(crate) fn stamp(plan: &mut FramePlan, pool: &concat_media::ReaderPool) {
         .max()
         .unwrap_or(0);
     layer.transform.scale = SIZE;
-    layer.transform.offset_x = (width / 2.0 - margin - logo / 2.0) / width;
-    layer.transform.offset_y = -(height / 2.0 - margin - logo / 2.0) / height;
+    layer.transform.offset_x = (width / 2.0 - width * MARGIN_RIGHT - logo / 2.0) / width;
+    layer.transform.offset_y = -(height / 2.0 - height * MARGIN_TOP - logo / 2.0) / height;
     plan.layers.push(layer);
 }

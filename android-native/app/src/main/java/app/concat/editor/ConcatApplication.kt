@@ -27,25 +27,12 @@ class ConcatApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         AppLanguage.defaultToMalay(this)
-        installAlcLogo()
+        // ALC Studio: the turning logo for exports, as the Settings switch has it.
+        app.concat.editor.ui.settings.AlcLogo.install(this)
         // ALC Studio: the ALC templates the APK ships, into the library once.
         Thread({ app.concat.editor.ui.projects.TemplateFiles.installBuiltIns(this) }, "alc-templates").start()
     }
 
-    /**
-     * ALC Studio: the turning ALC logo every export carries in its top right
-     * corner. The engine reads it from a file, named in the environment
-     * (concat-export's alc_logo.rs), so it is copied out of the APK once -
-     * again only when an update brings a different one.
-     */
-    private fun installAlcLogo() {
-        runCatching {
-            val logo = File(filesDir, "alc-logo.gif")
-            val bytes = assets.open("alc-logo.gif").use { it.readBytes() }
-            if (!logo.exists() || logo.length() != bytes.size.toLong()) logo.writeBytes(bytes)
-            android.system.Os.setenv("ALC_STUDIO_LOGO", logo.absolutePath, true)
-        }.onFailure { android.util.Log.w("ALCStudio", "the ALC logo could not be installed", it) }
-    }
 
     /** Work that belongs to the process, not to a screen: an export, a save on the way out. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

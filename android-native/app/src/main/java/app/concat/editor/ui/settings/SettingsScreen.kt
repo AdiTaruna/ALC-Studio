@@ -33,6 +33,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -108,6 +110,9 @@ fun SettingsScreen(onBack: () -> Unit, model: SettingsViewModel = viewModel()) {
             Modifier.fillMaxSize().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            item { Heading("ALC Studio") }
+            item { AlcLogoRow() }
+            item { ReportRow() }
             item { Heading(stringResource(R.string.settings_language)) }
             item { LanguageRow() }
             item { Heading(stringResource(R.string.phoneSettings_captionsModels)) }
@@ -131,13 +136,13 @@ fun SettingsScreen(onBack: () -> Unit, model: SettingsViewModel = viewModel()) {
                     var copied by remember { mutableStateOf(false) }
                     TextButton(onClick = {
                         val details = listOf(
-                            "Concat ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                            "ALC Studio ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                             "Engine ${version?.concat ?: "?"}, API ${version?.apiVersion ?: "?"}" + if (model.fake) ", in memory" else "",
                             "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
                             "ABI ${android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "?"}",
                         ).joinToString("\n")
                         context.getSystemService(android.content.ClipboardManager::class.java)
-                            .setPrimaryClip(ClipData.newPlainText("Concat", details))
+                            .setPrimaryClip(ClipData.newPlainText("ALC Studio", details))
                         copied = true
                     }) {
                         Text(stringResource(if (copied) R.string.phoneSettings_copied else R.string.phoneSettings_copyDetails))
@@ -281,4 +286,78 @@ private fun shareLatestLog(context: Context): Boolean {
     send.clipData = ClipData.newRawUri(newest.name, uri)
     context.startActivity(Intent.createChooser(send, context.getString(R.string.phoneSettings_shareLog)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     return true
+}
+
+/** ALC Studio: the switch for the turning ALC logo in every export. */
+@Composable
+private fun AlcLogoRow() {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(AlcLogo.isOn(context)) }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.surface).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.phoneSettings_alcLogo), color = Palette.text, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.phoneSettings_alcLogoNote), color = Palette.muted, fontSize = 12.sp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = on, onCheckedChange = {
+            on = it
+            AlcLogo.set(context, it)
+        })
+    }
+}
+
+/**
+ * ALC Studio: a problem report an artist can send to ALC as text. The
+ * phone's details are added on their own; the artist's pictures, songs and
+ * lyrics never are.
+ */
+@Composable
+private fun ReportRow() {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    var steps by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.phoneSettings_report))
+    }
+    if (!open) return
+    val report = {
+        listOf(
+            "ALC Studio ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
+            "${context.getString(R.string.phoneSettings_reportSteps)}: ${steps.trim()}",
+            "${context.getString(R.string.phoneSettings_reportError)}: ${error.trim()}",
+        ).joinToString("\n")
+    }
+    AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(stringResource(R.string.phoneSettings_report)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.phoneSettings_reportNote), fontSize = 12.sp)
+                OutlinedTextField(steps, { steps = it }, label = { Text(stringResource(R.string.phoneSettings_reportSteps)) })
+                OutlinedTextField(error, { error = it }, label = { Text(stringResource(R.string.phoneSettings_reportError)) })
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, report())
+                }
+                context.startActivity(Intent.createChooser(send, context.getString(R.string.phoneSettings_report)))
+                open = false
+            }) { Text(stringResource(R.string.phoneSettings_reportShare)) }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                context.getSystemService(android.content.ClipboardManager::class.java)
+                    .setPrimaryClip(ClipData.newPlainText("ALC Studio", report()))
+                open = false
+            }) { Text(stringResource(R.string.phoneSettings_reportCopy)) }
+        },
+    )
 }

@@ -21,6 +21,14 @@ val concatVersion: String = Regex("""(?m)^version\s*=\s*"([^"]+)"""")
 val concatVersionCode: Int = concatVersion.substringBefore('-').split('.').map { it.toInt() }
     .let { (major, minor, patch) -> (1 shl 24) + (major shl 16) + (minor shl 8) + patch }
 
+// ALC Studio: every phone build on GitHub gets the next version code, so
+// each update installs over the one before: 20,000,000 plus the workflow's
+// run number, above every code Concat's own scheme gives (0.2.14 is
+// 16,777,742). A build on a computer keeps Concat's code and name.
+val alcRun: Int? = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+val alcVersionCode: Int = alcRun?.let { 20_000_000 + it } ?: concatVersionCode
+val alcVersionName: String = alcRun?.let { "$concatVersion-alc.$it" } ?: concatVersion
+
 // The ABIs to package: the phones' arm64 unless told otherwise
 // (-Pabis=arm64-v8a,x86_64 for an emulator on an x86_64 runner).
 val abis: List<String> = (findProperty("abis") as String? ?: "arm64-v8a").split(',').map { it.trim() }
@@ -36,8 +44,8 @@ android {
         applicationId = "my.alc.studio"
         minSdk = 26
         targetSdk = 35
-        versionCode = concatVersionCode
-        versionName = concatVersion
+        versionCode = alcVersionCode
+        versionName = alcVersionName
         ndk { abiFilters += abis }
         buildConfigField("boolean", "ENGINE_BINDINGS", hasEngineBindings.toString())
         // CI's emulator build only (-Psmoke=true): exports a pushed clip on

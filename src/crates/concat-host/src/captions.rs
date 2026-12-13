@@ -19,7 +19,10 @@ use concat_doc::{Tick, TickLen};
 
 /// Where a caption sits, by the sheet's row: a frame-height fraction from
 /// the centre, positive down. Bottom, centre, top.
-pub const CAPTION_OFFSETS: [f64; 3] = [0.35, 0.0, -0.35];
+// ALC Studio: 0.22 from the middle rather than 0.35, so on a 1080x1920
+// frame the bottom line sits at y 1382, above the 480 px TikTok keeps for
+// its caption and sound, and the top line at y 538, under the ALC logo.
+pub const CAPTION_OFFSETS: [f64; 3] = [0.22, 0.0, -0.22];
 
 /// A caption's cap height by the sheet's row, as a fraction of the frame:
 /// small, medium, large.

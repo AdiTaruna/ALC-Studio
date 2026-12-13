@@ -299,7 +299,7 @@ fun CaptionsSheet(captions: CaptionsViewModel, editor: EditorViewModel, preferCl
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.phoneCaptions_transcribe)) }
                     OutlinedButton(
-                        onClick = { pickSubtitles.launch(arrayOf("application/x-subrip", "text/*", "application/octet-stream")) },
+                        onClick = { pickSubtitles.launch(arrayOf("application/x-subrip", "text/vtt", "text/*", "application/octet-stream")) },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.captions_importSrt)) }
                 }
